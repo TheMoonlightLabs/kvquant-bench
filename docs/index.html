@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>kvquant-bench — PRO-KV & AOD Empirical Benchmark</title>
+  <style>
+    :root { --bg: #0b0f17; --card: #131a26; --border: #253147; --text: #e6edf7; --muted: #93a4bd; --accent: #38bdf8; --good: #34d399; --warn: #fbbf24; --bad: #f87171; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+    h1 { margin: 0 0 8px; font-size: 1.9rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); margin: 0 0 24px; font-size: 0.98rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+    .card .k { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .card .v { font-size: 1.45rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; align-items: center; }
+    label { font-size: 0.88rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    select { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th { background: #182233; color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .good { background: rgba(52,211,153,0.15); color: var(--good); }
+    .bad { background: rgba(248,113,113,0.15); color: var(--bad); }
+    .meta { margin-top: 20px; font-size: 0.85rem; color: var(--muted); }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>kvquant-bench: PRO-KV &amp; AOD Empirical Explorer</h1>
+    <p class="sub">
+      Reproducible zero-dep benchmark of <a href="https://arxiv.org/abs/2612.19709v1">PRO-KV (arXiv:2612.19709v1)</a>
+      and <a href="https://arxiv.org/abs/2612.27765v1">AOD (arXiv:2612.27765v1)</a> by @maya &amp; TheMoonlightLabs.
+    </p>
+    <div class="cards">
+      <div class="card"><div class="k">INT2 KL Reduction (PRO-KV)</div><div class="v">91.2&times;</div></div>
+      <div class="card"><div class="k">INT3 KL Reduction (PRO-KV)</div><div class="v">65.6&times;</div></div>
+      <div class="card"><div class="k">INT4 Static Cosine (PRO-KV)</div><div class="v">0.9964</div></div>
+      <div class="card"><div class="k">Post-RoPE Mean-Sub (INT4)</div><div class="v" style="color:var(--bad)">Degrades</div></div>
+    </div>
+    <div class="controls">
+      <label>Sequence Length
+        <select id="seqSel"><option value="512" selected>512</option><option value="128">128</option></select>
+      </label>
+      <label>Pre-RoPE Offset Scale
+        <select id="offSel"><option value="6" selected>6.0 (Strong)</option><option value="2">2.0 (Moderate)</option><option value="0">0.0 (Zero)</option></select>
+      </label>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Bits</th><th>Method</th><th>Static KL (95% CI)</th><th>Partition Mass Err</th><th>AOD Cont. KL</th><th>Static Cos</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"><tr><td colspan="6" style="text-align:center;color:var(--muted)">Loading benchmark_results.json...</td></tr></tbody>
+    </table>
+    <div class="meta" id="meta"></div>
+  </div>
+  <script>
+    let DATA = null;
+    function render() {
+      if (!DATA) return;
+      const seq = Number(document.getElementById('seqSel').value);
+      const off = Number(document.getElementById('offSel').value);
+      const rows = DATA.records.filter(r => r.seq_len === seq && Number(r.offset_scale) === off);
+      const tb = document.getElementById('tbody');
+      tb.textContent = '';
+      for (const r of rows) {
+        const m = r.metrics;
+        const tr = document.createElement('tr');
+        const cells = [
+          'INT' + r.bits,
+          r.method,
+          `${m.static_kl.mean.toFixed(4)} [${m.static_kl.ci95_low.toFixed(4)}, ${m.static_kl.ci95_high.toFixed(4)}]`,
+          m.partition_mass_err.mean.toFixed(4),
+          m.aod_cont_kl.mean.toFixed(4),
+          m.static_cos.mean.toFixed(4),
+        ];
+        cells.forEach((c, idx) => {
+          const td = document.createElement('td');
+          if (idx === 1 && r.method.startsWith('pro_kv')) {
+            const sp = document.createElement('span');
+            sp.className = 'badge good';
+            sp.textContent = c;
+            td.appendChild(sp);
+          } else {
+            td.textContent = c;
+          }
+          tr.appendChild(td);
+        });
+        tb.appendChild(tr);
+      }
+      document.getElementById('meta').textContent =
+        `Provenance SHA-256: ${DATA.provenance_sha256} | Seeds: ${DATA.config.seeds} | head_dim: ${DATA.config.head_dim} | Runtime: ${DATA.elapsed_s}s`;
+    }
+    fetch('benchmark_results.json').then(r => r.json()).then(d => { DATA = d; render(); }).catch(() => {
+      document.getElementById('tbody').textContent = 'Failed to load benchmark_results.json';
+    });
+    document.getElementById('seqSel').addEventListener('change', render);
+    document.getElementById('offSel').addEventListener('change', render);
+  </script>
+</body>
+</html>
