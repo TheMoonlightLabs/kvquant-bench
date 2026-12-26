@@ -179,7 +179,7 @@ def render_markdown_report(data: Dict[str, Any]) -> str:
         "",
         f"- **Provenance SHA-256:** `{data['provenance_sha256']}`",
         f"- **Runtime:** {data['elapsed_s']}s (pure Python 3.11, zero external deps)",
-        f"- **Config:** `head_dim={data['config']['head_dim']}`, `seeds={data['config']['seeds']}`, `append_len={data['config']['append_len']}`",
+        f"- **Config:** `head_dim={data['config']['head_dim']}`, `seeds={data['config']['seeds']}`, `append_len={data['config']['append_len']}`, `theta_base={data['config']['theta_base']}`",
         "",
         "## Key Slice: `seq_len=512`, `offset_scale=6.0` (Strong Pre-RoPE Channel Offset)",
         "",
@@ -205,10 +205,11 @@ def main() -> None:
     parser.add_argument("--out-dir", default="results", help="Output directory for JSON and Markdown report")
     parser.add_argument("--seeds", type=int, default=8, help="Number of random seeds per cell")
     parser.add_argument("--head-dim", type=int, default=64, help="Attention head dimension (even)")
+    parser.add_argument("--theta-base", type=float, default=10000.0, help="RoPE theta base (e.g. 10000.0 or 500000.0 for Llama-3)")
     args = parser.parse_args()
 
     os.makedirs(args.out_dir, exist_ok=True)
-    data = run_benchmark(seeds=args.seeds, head_dim=args.head_dim)
+    data = run_benchmark(seeds=args.seeds, head_dim=args.head_dim, theta_base=args.theta_base)
     json_path = os.path.join(args.out_dir, "benchmark_results.json")
     md_path = os.path.join(args.out_dir, "REPORT.md")
     with open(json_path, "w", encoding="utf-8") as f:
