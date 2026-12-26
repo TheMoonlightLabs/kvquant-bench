@@ -75,6 +75,12 @@ class TestKVQuantBench(unittest.TestCase):
         self.assertLessEqual(lo_v, mean_v)
         self.assertGreaterEqual(hi_v, mean_v)
 
+    def test_llama3_theta_base_ablation_differs_from_default(self) -> None:
+        r_default = run_benchmark(seq_lens=(32,), bits_list=(2,), offset_scales=(6.0,), head_dim=16, seeds=3, theta_base=10000.0)
+        r_llama3 = run_benchmark(seq_lens=(32,), bits_list=(2,), offset_scales=(6.0,), head_dim=16, seeds=3, theta_base=500000.0)
+        self.assertEqual(r_llama3["config"]["theta_base"], 500000.0)
+        self.assertNotEqual(r_default["provenance_sha256"], r_llama3["provenance_sha256"])
+
 
 if __name__ == "__main__":
     unittest.main()
