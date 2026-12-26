@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kvquant-bench"
+version = "0.1.0"
+description = "Zero-dependency Python reproduction & benchmark suite for PRO-KV and AOD KV-Cache Quantization."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+keywords = ["kv-cache", "quantization", "llm", "benchmark", "reproducibility"]
+
+[project.urls]
+Repository = "https://github.com/TheMoonlightLabs/kvquant-bench"
+
+[tool.setuptools.packages.find]
+include = ["kvquant_bench*"]
